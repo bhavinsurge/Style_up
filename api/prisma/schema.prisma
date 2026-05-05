@@ -1,0 +1,106 @@
+// Style-up tables live in PostgreSQL schema `style_up` (same DB as AQNTX; tables are outside AQNTX's application schema).
+// DB URL is configured in prisma.config.ts (Prisma ORM 7+).
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["style_up"]
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+
+  @@schema("style_up")
+}
+
+enum ProductCategory {
+  CLOTHING
+  ACCESSORIES
+  FOOTWEAR
+  GROOMING
+  MAKEUP
+
+  @@schema("style_up")
+}
+
+model User {
+  id           String     @id @default(uuid())
+  userName     String     @map("user_name")
+  email        String     @unique
+  phone        String?
+  passwordHash String     @map("password_hash")
+  dateOfBirth  DateTime?  @map("date_of_birth") @db.Date
+  gender       Gender?
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  cartItems    CartItem[]
+
+  @@map("users")
+  @@schema("style_up")
+}
+
+model Color {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  hexCode   String?   @map("hex_code")
+  sortOrder Int       @default(0) @map("sort_order")
+  products  Product[]
+
+  @@map("colors")
+  @@schema("style_up")
+}
+
+model Size {
+  id        String    @id @default(uuid())
+  label     String    @unique
+  sortOrder Int       @default(0) @map("sort_order")
+  products  Product[]
+
+  @@map("sizes")
+  @@schema("style_up")
+}
+
+model Product {
+  id           String          @id @default(uuid())
+  name         String
+  description  String?         @db.Text
+  category     ProductCategory
+  price        Decimal         @db.Decimal(12, 2)
+  colorId      String          @map("color_id")
+  sizeId       String          @map("size_id")
+  /// Legacy hero image URL
+  imageUrl     String?         @map("image_url")
+  /// Primary storefront image
+  productImage String?         @map("product_image")
+  createdAt    DateTime        @default(now()) @map("created_at")
+
+  color Color @relation(fields: [colorId], references: [id], onDelete: Restrict)
+  size  Size  @relation(fields: [sizeId], references: [id], onDelete: Restrict)
+
+  cartItems CartItem[]
+
+  @@map("products")
+  @@schema("style_up")
+}
+
+model CartItem {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  productId String   @map("product_id")
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@map("cart_items")
+  @@schema("style_up")
+}
